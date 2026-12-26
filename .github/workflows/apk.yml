@@ -1,0 +1,100 @@
+name: APK yig'ish (UT Agent)
+
+# main ga o'zgarish tushsa yoki qo'lda (Actions → "Run workflow") — imzolangan APK yig'iladi
+# va GitHub Releases'ga "ut-agent.apk" nomi bilan joylanadi. Doimiy yuklab olish havolasi:
+#   https://github.com/unutilmastam/unutilmastam-apk/releases/latest/download/ut-agent.apk
+#
+# Imzo kaliti (ixtiyoriy, lekin tavsiya etiladi — yangi versiya eskisining ustidan o'rnatilishi uchun):
+#   Settings → Secrets and variables → Actions:
+#     UT_KEYSTORE_B64       — .jks kalit faylining base64 ko'rinishi
+#     UT_KEYSTORE_PASSWORD  — kalit paroli
+# Secret bo'lmasa — har yig'ishda vaqtinchalik kalit yaratiladi (yangilashda eski ilovani o'chirib o'rnatish kerak bo'ladi).
+# Repo ochiq: kalit hech qachon repoga yoki loglarga yozilmaydi.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      UT_VERSION_CODE: ${{ github.run_number }}
+      UT_VERSION_NAME: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Capacitor sync
+        run: |
+          npm ci
+          npx cap sync android
+
+      - name: Imzo kaliti
+        env:
+          KS_B64: ${{ secrets.UT_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.UT_KEYSTORE_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/ut-agent.jks"
+          if [[ -n "$KS_B64" && -n "$KS_PASS" ]]; then
+            echo "$KS_B64" | base64 -d > "$KS"
+            echo "UT_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "::notice::Doimiy imzo kaliti ishlatildi."
+          else
+            PASS=$(openssl rand -hex 24)
+            echo "::add-mask::$PASS"
+            keytool -genkeypair -v -keystore "$KS" -alias utagent -keyalg RSA -keysize 4096 -validity 10000 \
+              -storepass "$PASS" -keypass "$PASS" -dname "CN=UT Agent, O=Unutilmas Ta'm, C=UZ" > /dev/null
+            echo "UT_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "::warning::UT_KEYSTORE_B64 secret yo'q — vaqtinchalik kalit bilan imzolandi."
+          fi
+          echo "UT_KEYSTORE=$KS" >> "$GITHUB_ENV"
+          echo "UT_KEY_ALIAS=utagent" >> "$GITHUB_ENV"
+
+      - name: APK yig'ish
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          APK=app/build/outputs/apk/release/app-release.apk
+          test -f "$APK"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | head -3 || true
+          cp "$APK" "$GITHUB_WORKSPACE/ut-agent.apk"
+          ls -la "$GITHUB_WORKSPACE/ut-agent.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ut-agent-apk
+          path: ut-agent.apk
+          retention-days: 14
+
+      - name: GitHub Releases'ga joylash
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${UT_VERSION_NAME}"
+          gh release create "$TAG" ut-agent.apk --target "$GITHUB_SHA" --latest \
+            --title "UT Agent ${UT_VERSION_NAME}" \
+            --notes "Unutilmas Ta'm — UT Agent Android ilovasi. Yuklab olish: ut-agent.apk (pastda). Ilova ichidagi sahifalar saytdan yangilanadi."

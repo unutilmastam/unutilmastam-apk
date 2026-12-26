@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="utSplash">#ECEEF3</color>
+    <color name="utRed">#E91E36</color>
+    <color name="colorPrimary">#E91E36</color>
+    <color name="colorPrimaryDark">#C9152C</color>
+    <color name="colorAccent">#E91E36</color>
+</resources>

@@ -1,0 +1,17 @@
+{
+  "name": "ut-agent-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Unutilmas Ta'm — UT Agent ilovasining Android (APK) qobig'i",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor-community/background-geolocation": "2.0.1",
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

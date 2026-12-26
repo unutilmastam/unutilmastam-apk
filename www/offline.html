@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>UT Agent</title>
+<style>
+  :root{color-scheme:light dark}
+  html,body{margin:0;height:100%;touch-action:manipulation}
+  body{display:grid;place-items:center;padding:24px;box-sizing:border-box;background:#ECEEF3;color:#141821;font:16px/1.5 -apple-system,Roboto,'Segoe UI',sans-serif;text-align:center}
+  @media (prefers-color-scheme:dark){body{background:#16181D;color:#F1F3F7}.c{background:#1F2228!important;box-shadow:none!important}p{color:#A9AFBC!important}}
+  .c{max-width:360px;width:100%;padding:28px 22px;border-radius:28px;background:#ECEEF3;box-shadow:10px 10px 24px #C9CCD4,-10px -10px 24px #fff}
+  .i{width:76px;height:76px;margin:0 auto 16px;border-radius:24px;display:grid;place-items:center;background:linear-gradient(140deg,#FF6A7C,#E91E36 55%,#B8102A);box-shadow:0 14px 28px -12px rgba(233,30,54,.6)}
+  .i svg{width:36px;height:36px}
+  h1{margin:0 0 8px;font-size:21px}
+  p{margin:0 0 20px;color:#4B5262;font-size:15px}
+  button{width:100%;height:52px;border:0;border-radius:16px;color:#fff;font:700 16px inherit;font-family:inherit;background:linear-gradient(135deg,#FF4A60,#E91E36 55%,#C9152C);box-shadow:0 14px 26px -14px rgba(233,30,54,.7)}
+  button:active{transform:scale(.97)}
+  @media (prefers-reduced-motion:no-preference){.i{animation:b 2.4s ease-in-out infinite}@keyframes b{50%{transform:translateY(-5px)}}}
+</style>
+</head>
+<body>
+<div class="c">
+  <div class="i"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M10.7 5.1A15 15 0 0 1 22 8.8"/><path d="M5 12.9a10 10 0 0 1 5.2-2.8"/><path d="M19 12.9a10 10 0 0 0-2.3-1.6"/><circle cx="12" cy="20" r="1"/></svg></div>
+  <h1>Internet yo‘q</h1>
+  <p>UT Agent serverga ulana olmadi. Internet yoki mobil ma’lumotni tekshirib, qayta urinib ko‘ring.</p>
+  <button type="button" id="r">Qayta urinish</button>
+</div>
+<script>
+  document.getElementById('r').addEventListener('click', function () { location.href = 'https://unutilmastam.uz/v2/agent/'; });
+  window.addEventListener('online', function () { location.href = 'https://unutilmastam.uz/v2/agent/'; });
+</script>
+</body>
+</html>

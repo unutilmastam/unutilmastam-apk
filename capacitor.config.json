@@ -1,0 +1,17 @@
+{
+  "appId": "uz.unutilmastam.agent",
+  "appName": "UT Agent",
+  "webDir": "www",
+  "server": {
+    "url": "https://unutilmastam.uz/v2/agent/",
+    "cleartext": false,
+    "allowNavigation": ["unutilmastam.uz"],
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "backgroundColor": "#ECEEF3",
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}
