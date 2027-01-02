@@ -11,6 +11,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.content.pm.PackageInfo;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
@@ -22,7 +24,10 @@ import androidx.print.PrintHelper;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -35,6 +40,11 @@ public class MainActivity extends BridgeActivity {
     private void emitBt(String json) {
         runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(
             "window.dispatchEvent(new CustomEvent('utbt',{detail:" + json + "}))", null));
+    }
+
+    private void emitUpd(String json) {
+        runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('utupd',{detail:" + json + "}))", null));
     }
 
     private String[] btPerms() {
@@ -87,7 +97,72 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public int version() {
-            return 2;
+            return 3;
+        }
+
+        /** UT8: o'rnatilgan APK versiyasi (versionCode) — ilova o'zini yangilashi uchun. */
+        @JavascriptInterface
+        public int appVersion() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return (int) (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? pi.getLongVersionCode() : pi.versionCode);
+            } catch (Exception e) {
+                return 0;
+            }
+        }
+
+        /**
+         * UT8: yangi APK ni faqat unutilmastam.uz dan yuklab, Android o'rnatish oynasini ochadi.
+         * Hodisalar: 'utupd' — {type:'progress',pct} | {type:'install'} | {type:'perm'} | {type:'error'}.
+         */
+        @JavascriptInterface
+        public boolean installUpdate(String url) {
+            if (url == null || !url.startsWith("https://unutilmastam.uz/")) return false;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                    } catch (Exception ignored) { }
+                });
+                emitUpd("{\"type\":\"perm\"}");
+                return true;
+            }
+            new Thread(() -> {
+                try {
+                    File dir = new File(getCacheDir(), "update");
+                    if (!dir.exists() && !dir.mkdirs()) throw new Exception("dir");
+                    File f = new File(dir, "ut-agent.apk");
+                    HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(30000);
+                    if (c.getResponseCode() != 200) throw new Exception("http " + c.getResponseCode());
+                    long total = c.getContentLengthLong(), got = 0;
+                    int last = -1;
+                    try (InputStream in = c.getInputStream(); FileOutputStream os = new FileOutputStream(f)) {
+                        byte[] buf = new byte[65536];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            os.write(buf, 0, n);
+                            got += n;
+                            if (total > 0) {
+                                int pct = (int) (got * 100 / total);
+                                if (pct != last) { last = pct; emitUpd("{\"type\":\"progress\",\"pct\":" + pct + "}"); }
+                            }
+                        }
+                    } finally {
+                        c.disconnect();
+                    }
+                    Uri uri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".fileprovider", f);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(uri, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    runOnUiThread(() -> startActivity(i));
+                    emitUpd("{\"type\":\"install\"}");
+                } catch (Exception e) {
+                    emitUpd("{\"type\":\"error\"}");
+                }
+            }).start();
+            return true;
         }
 
         /** UT7: Bluetooth printerlarni qidirish (natijalar 'utbt' hodisasi bilan keladi). */

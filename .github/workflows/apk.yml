@@ -1,8 +1,8 @@
 name: APK yig'ish (UT Agent)
 
-# main ga o'zgarish tushsa yoki qo'lda (Actions → "Run workflow") — imzolangan APK yig'iladi
-# va GitHub Releases'ga "ut-agent.apk" nomi bilan joylanadi. Doimiy yuklab olish havolasi:
-#   https://github.com/unutilmastam/unutilmastam-apk/releases/latest/download/ut-agent.apk
+# UT8: bu yerda faqat TEKSHIRUV yig'ishi (kod kompilyatsiya bo'ladimi). Haqiqiy APK endi doimiy kalit bilan
+# yopiq "unutilmastam" omborida yig'iladi va https://unutilmastam.uz/v2/apk/ut-agent.apk ga qo'yiladi —
+# ilova o'zini o'sha yerdan yangilaydi. GitHub Releases'dagi eski versiyalar (v1.0.x) endi yangilanmaydi.
 #
 # Imzo kaliti (ixtiyoriy, lekin tavsiya etiladi — yangi versiya eskisining ustidan o'rnatilishi uchun):
 #   Settings → Secrets and variables → Actions:
@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   apk:
@@ -92,13 +92,3 @@ jobs:
           name: ut-agent-apk
           path: ut-agent.apk
           retention-days: 14
-
-      - name: GitHub Releases'ga joylash
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="v${UT_VERSION_NAME}"
-          gh release create "$TAG" ut-agent.apk --target "$GITHUB_SHA" --latest \
-            --title "UT Agent ${UT_VERSION_NAME}" \
-            --notes "Unutilmas Ta'm — UT Agent Android ilovasi. Yuklab olish: ut-agent.apk (pastda). Ilova ichidagi sahifalar saytdan yangilanadi."
