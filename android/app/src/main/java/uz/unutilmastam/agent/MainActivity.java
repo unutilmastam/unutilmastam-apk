@@ -1,6 +1,8 @@
 package uz.unutilmastam.agent;
 
+import android.Manifest;
 import android.content.ContentValues;
+import android.content.pm.PackageManager;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -13,14 +15,48 @@ import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.print.PrintHelper;
 import com.getcapacitor.BridgeActivity;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends BridgeActivity {
+    private static final int REQ_BT = 7301;
+    private BtPrinter bt;
+    private boolean scanAfterPerm;
+
+    /** JS ga hodisa: window 'utbt' (CustomEvent, detail — JSON). */
+    private void emitBt(String json) {
+        runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(
+            "window.dispatchEvent(new CustomEvent('utbt',{detail:" + json + "}))", null));
+    }
+
+    private String[] btPerms() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            return new String[] { Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT };
+        return new String[] { Manifest.permission.ACCESS_FINE_LOCATION };
+    }
+
+    private boolean hasBtPerms() {
+        for (String p : btPerms()) if (ContextCompat.checkSelfPermission(this, p) != PackageManager.PERMISSION_GRANTED) return false;
+        return true;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(code, perms, res);
+        if (code != REQ_BT) return;
+        boolean ok = hasBtPerms();
+        emitBt("{\"type\":\"perm\",\"ok\":" + ok + "}");
+        if (ok && scanAfterPerm) bt.scan();
+        scanAfterPerm = false;
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -28,6 +64,7 @@ public class MainActivity extends BridgeActivity {
         EdgeToEdge.enable(this);
         // UT6: chek rasmini saqlash, ulashish va printerdan chiqarish.
         // Ilovada faqat unutilmastam.uz sahifalari ochiladi (capacitor.config.json → allowNavigation).
+        bt = new BtPrinter(this, this::emitBt);
         getBridge().getWebView().addJavascriptInterface(new UtNative(), "UTNative");
     }
 
@@ -50,7 +87,38 @@ public class MainActivity extends BridgeActivity {
 
         @JavascriptInterface
         public int version() {
-            return 1;
+            return 2;
+        }
+
+        /** UT7: Bluetooth printerlarni qidirish (natijalar 'utbt' hodisasi bilan keladi). */
+        @JavascriptInterface
+        public void btScan() {
+            runOnUiThread(() -> {
+                if (hasBtPerms()) bt.scan();
+                else { scanAfterPerm = true; ActivityCompat.requestPermissions(MainActivity.this, btPerms(), REQ_BT); }
+            });
+        }
+
+        @JavascriptInterface
+        public void btStop() {
+            runOnUiThread(() -> bt.stopScan());
+        }
+
+        /** UT7: chek rasmini tanlangan Bluetooth printerga yuborish. kind: "ble" | "spp". */
+        @JavascriptInterface
+        public boolean btPrint(String id, String kind, String b64) {
+            try {
+                if (!hasBtPerms()) {
+                    runOnUiThread(() -> ActivityCompat.requestPermissions(MainActivity.this, btPerms(), REQ_BT));
+                    return false;
+                }
+                byte[] data = decode(b64);
+                Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
+                if (bmp == null) return false;
+                return bt.print(id, kind, bmp);
+            } catch (Exception e) {
+                return false;
+            }
         }
 
         /** Galereyaga (Pictures/UT Agent) saqlaydi. */
